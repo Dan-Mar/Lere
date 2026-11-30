@@ -1,0 +1,302 @@
+package com.lere.cartube
+
+import android.app.Presentation
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Rect
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.view.Display
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.car.app.CarContext
+import androidx.car.app.SurfaceCallback
+import androidx.car.app.SurfaceContainer
+
+/**
+ * Dibuja un WebView con YouTube en la pantalla del coche.
+ *
+ * Android Auto nos entrega un Surface; creamos un VirtualDisplay sobre él y mostramos
+ * una Presentation (ventana normal de Android) con el WebView. Los toques de la pantalla
+ * del coche llegan por SurfaceCallback y se reenvían al WebView como MotionEvents.
+ */
+class CarWebRenderer(private val carContext: CarContext) : SurfaceCallback {
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var virtualDisplay: VirtualDisplay? = null
+    private var presentation: CarPresentation? = null
+    private var width = 0
+    private var height = 0
+    private var visibleArea: Rect? = null
+
+    private var pendingUrl: String = WebSetup.HOME_URL
+    private var savedState: Bundle? = null
+    private var drivingState = DrivingMonitor.State.PARKED
+
+    // Arrastre sintético para convertir los "scroll" del coche en gestos táctiles
+    private var dragDownTime = 0L
+    private var dragX = 0f
+    private var dragY = 0f
+    private val endDrag = Runnable { finishDrag() }
+
+    private val pauseLoop = object : Runnable {
+        override fun run() {
+            if (drivingState != DrivingMonitor.State.PARKED && !Prefs.audioWhileDriving(carContext)) {
+                presentation?.webView?.evaluateJavascript(WebSetup.JS_PAUSE, null)
+                handler.postDelayed(this, 1500)
+            }
+        }
+    }
+
+    override fun onSurfaceAvailable(container: SurfaceContainer) {
+        val surface = container.surface ?: return
+        width = container.width
+        height = container.height
+        val existing = virtualDisplay
+        if (existing != null) {
+            existing.surface = surface
+            existing.resize(width, height, container.dpi)
+            return
+        }
+        val dm = carContext.getSystemService(DisplayManager::class.java)
+        val vd = dm.createVirtualDisplay(
+            "LereCarDisplay", width, height, container.dpi, surface,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
+        )
+        virtualDisplay = vd
+        showPresentation(vd.display)
+    }
+
+    override fun onVisibleAreaChanged(visibleArea: Rect) {
+        this.visibleArea = visibleArea
+        presentation?.applyVisibleArea(visibleArea)
+    }
+
+    override fun onStableAreaChanged(stableArea: Rect) = Unit
+
+    override fun onSurfaceDestroyed(container: SurfaceContainer) {
+        release()
+    }
+
+    override fun onClick(x: Float, y: Float) {
+        val now = SystemClock.uptimeMillis()
+        dispatch(MotionEvent.ACTION_DOWN, now, now, x, y)
+        dispatch(MotionEvent.ACTION_UP, now, now + 60, x, y)
+    }
+
+    override fun onScroll(distanceX: Float, distanceY: Float) {
+        val now = SystemClock.uptimeMillis()
+        if (dragDownTime == 0L) {
+            dragDownTime = now
+            dragX = width / 2f
+            dragY = height / 2f
+            dispatch(MotionEvent.ACTION_DOWN, dragDownTime, now, dragX, dragY)
+        }
+        dragX = (dragX - distanceX).coerceIn(0f, width.toFloat())
+        dragY = (dragY - distanceY).coerceIn(0f, height.toFloat())
+        dispatch(MotionEvent.ACTION_MOVE, dragDownTime, now, dragX, dragY)
+        handler.removeCallbacks(endDrag)
+        handler.postDelayed(endDrag, 120)
+    }
+
+    override fun onFling(velocityX: Float, velocityY: Float) {
+        handler.removeCallbacks(endDrag)
+        finishDrag()
+    }
+
+    override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) = Unit
+
+    private fun finishDrag() {
+        if (dragDownTime == 0L) return
+        dispatch(MotionEvent.ACTION_UP, dragDownTime, SystemClock.uptimeMillis(), dragX, dragY)
+        dragDownTime = 0L
+    }
+
+    private fun dispatch(action: Int, downTime: Long, eventTime: Long, x: Float, y: Float) {
+        val root = presentation?.root ?: return
+        val ev = MotionEvent.obtain(downTime, eventTime, action, x, y, 0)
+        ev.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+        root.dispatchTouchEvent(ev)
+        ev.recycle()
+    }
+
+    // ---- Acciones que vienen de los botones de Android Auto ----
+
+    fun load(url: String) {
+        pendingUrl = url
+        presentation?.webView?.loadUrl(url) ?: run { savedState = null }
+    }
+
+    fun goBack(): Boolean {
+        val p = presentation ?: return false
+        if (p.exitFullscreen()) return true
+        val wv = p.webView ?: return false
+        if (wv.canGoBack()) {
+            wv.goBack()
+            return true
+        }
+        return false
+    }
+
+    fun togglePlay() {
+        presentation?.webView?.evaluateJavascript(WebSetup.JS_TOGGLE, null)
+    }
+
+    fun setDrivingState(state: DrivingMonitor.State) {
+        drivingState = state
+        presentation?.updateBlocker(state)
+        handler.removeCallbacks(pauseLoop)
+        if (state != DrivingMonitor.State.PARKED) handler.post(pauseLoop)
+    }
+
+    fun release() {
+        handler.removeCallbacksAndMessages(null)
+        dragDownTime = 0L
+        presentation?.let { p ->
+            p.webView?.let { wv ->
+                savedState = Bundle().also { wv.saveState(it) }
+                pendingUrl = wv.url ?: pendingUrl
+            }
+            p.destroyWebView()
+            runCatching { p.dismiss() }
+        }
+        presentation = null
+        virtualDisplay?.release()
+        virtualDisplay = null
+    }
+
+    private fun showPresentation(display: Display) {
+        val p = CarPresentation(carContext, display)
+        presentation = p
+        try {
+            p.show()
+        } catch (e: WindowManager.InvalidDisplayException) {
+            Log.e(TAG, "No se pudo mostrar en la pantalla del coche", e)
+            presentation = null
+            return
+        }
+        visibleArea?.let { p.applyVisibleArea(it) }
+        p.updateBlocker(drivingState)
+        if (drivingState != DrivingMonitor.State.PARKED) handler.post(pauseLoop)
+    }
+
+    private inner class CarPresentation(context: Context, display: Display) :
+        Presentation(context, display, androidx.appcompat.R.style.Theme_AppCompat_NoActionBar) {
+
+        lateinit var root: FrameLayout
+        var webView: WebView? = null
+        private lateinit var content: FrameLayout
+        private lateinit var blocker: TextView
+        private var customView: View? = null
+        private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+            root = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
+            content = FrameLayout(context)
+            root.addView(content, match())
+
+            val wv = WebView(context)
+            WebSetup.configure(wv)
+            wv.webChromeClient = object : WebChromeClient() {
+                override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                    exitFullscreen()
+                    customView = view
+                    customViewCallback = callback
+                    content.addView(view, match())
+                }
+
+                override fun onHideCustomView() {
+                    removeCustomView()
+                }
+            }
+            content.addView(wv, match())
+            webView = wv
+            val state = savedState
+            if (state != null && wv.restoreState(state) != null) {
+                savedState = null
+            } else {
+                wv.loadUrl(pendingUrl)
+            }
+
+            blocker = TextView(context).apply {
+                setBackgroundColor(Color.BLACK)
+                setTextColor(Color.WHITE)
+                textSize = 26f
+                gravity = Gravity.CENTER
+                setPadding(64, 64, 64, 64)
+                visibility = View.GONE
+                isClickable = true // absorbe los toques mientras se conduce
+            }
+            root.addView(blocker, match())
+            setContentView(root)
+        }
+
+        fun applyVisibleArea(area: Rect) {
+            if (!::content.isInitialized) return
+            // Dejamos el contenido dentro de la zona no tapada por los botones de Android Auto
+            content.setPadding(area.left, area.top, (width - area.right).coerceAtLeast(0), (height - area.bottom).coerceAtLeast(0))
+        }
+
+        fun updateBlocker(state: DrivingMonitor.State) {
+            if (!::blocker.isInitialized) return
+            when (state) {
+                DrivingMonitor.State.PARKED -> blocker.visibility = View.GONE
+                DrivingMonitor.State.DRIVING -> {
+                    blocker.text = if (Prefs.audioWhileDriving(context))
+                        "🚗  Vehículo en marcha\n\nEl vídeo se oculta mientras conduces.\nEl audio sigue sonando."
+                    else
+                        "🚗  Vehículo en marcha\n\nEl vídeo está en pausa mientras conduces."
+                    blocker.visibility = View.VISIBLE
+                }
+                DrivingMonitor.State.NO_PERMISSION -> {
+                    blocker.text = "📍  Falta el permiso de ubicación\n\nAbre Lere en el móvil y concede el permiso " +
+                        "para que la app sepa cuándo estás aparcado."
+                    blocker.visibility = View.VISIBLE
+                }
+            }
+        }
+
+        fun exitFullscreen(): Boolean {
+            if (customView == null) return false
+            customViewCallback?.onCustomViewHidden()
+            removeCustomView()
+            return true
+        }
+
+        private fun removeCustomView() {
+            customView?.let { content.removeView(it) }
+            customView = null
+            customViewCallback = null
+        }
+
+        fun destroyWebView() {
+            webView?.let {
+                content.removeView(it)
+                it.destroy()
+            }
+            webView = null
+        }
+
+        private fun match() = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        )
+    }
+
+    companion object {
+        private const val TAG = "CarWebRenderer"
+    }
+}

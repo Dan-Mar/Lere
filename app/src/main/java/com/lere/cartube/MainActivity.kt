@@ -1,0 +1,152 @@
+package com.lere.cartube
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebView
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+
+/**
+ * App del móvil: instrucciones, permisos y acceso a YouTube para iniciar sesión
+ * (las cookies se comparten con la pantalla del coche).
+ */
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var container: FrameLayout
+    private lateinit var permissionButton: Button
+    private var webView: WebView? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        container = FrameLayout(this)
+        container.addView(buildHome())
+        setContentView(container)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val wv = webView
+                when {
+                    wv != null && wv.canGoBack() -> wv.goBack()
+                    wv != null -> closeWeb()
+                    else -> finish()
+                }
+            }
+        })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshPermissionButton()
+    }
+
+    private fun buildHome(): View {
+        val pad = dp(20)
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad * 2, pad, pad)
+        }
+        col.addView(text("Lere", 32f, bold = true))
+        col.addView(text("YouTube en Android Auto", 18f).apply { setTextColor(Color.LTGRAY) })
+
+        permissionButton = button("") { requestLocation() }
+        col.addView(permissionButton)
+
+        col.addView(button("Abrir YouTube / iniciar sesión") { openWeb() })
+
+        col.addView(Switch(this).apply {
+            text = "Seguir oyendo el audio con el coche en marcha (la pantalla se tapa)"
+            setTextColor(Color.WHITE)
+            isChecked = Prefs.audioWhileDriving(this@MainActivity)
+            setOnCheckedChangeListener { _, checked -> Prefs.setAudioWhileDriving(this@MainActivity, checked) }
+            setPadding(0, dp(16), 0, dp(16))
+        })
+
+        col.addView(text(SETUP_TEXT, 15f).apply { setTextColor(Color.LTGRAY) })
+
+        return ScrollView(this).apply { addView(col) }
+    }
+
+    private fun refreshPermissionButton() {
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        permissionButton.text = if (granted) "✓ Permiso de ubicación concedido" else "Conceder permiso de ubicación"
+        permissionButton.isEnabled = !granted
+    }
+
+    private fun requestLocation() {
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            1
+        )
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        refreshPermissionButton()
+    }
+
+    private fun openWeb() {
+        val wv = WebView(this)
+        WebSetup.configure(wv)
+        wv.loadUrl(WebSetup.HOME_URL)
+        webView = wv
+        container.removeAllViews()
+        container.addView(wv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
+    private fun closeWeb() {
+        CookieManager.getInstance().flush()
+        webView?.destroy()
+        webView = null
+        container.removeAllViews()
+        container.addView(buildHome())
+        refreshPermissionButton()
+    }
+
+    private fun text(s: String, size: Float, bold: Boolean = false) = TextView(this).apply {
+        text = s
+        textSize = size
+        setTextColor(Color.WHITE)
+        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setPadding(0, dp(6), 0, dp(6))
+    }
+
+    private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
+        text = label
+        gravity = Gravity.CENTER
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = dp(12) }
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private val SETUP_TEXT = """
+            Cómo activarla en Android Auto (solo la primera vez):
+
+            1. En el móvil abre Ajustes → Dispositivos conectados → Preferencias de conexión → Android Auto.
+            2. Baja hasta "Versión" y tócala 10 veces. Acepta para activar los ajustes de desarrollador.
+            3. Menú ⋮ (arriba a la derecha) → Ajustes para desarrolladores → activa "Fuentes desconocidas".
+            4. En Android Auto → Personalizar launcher, asegúrate de que "Lere" está marcada.
+            5. Conecta el móvil al coche y abre Lere desde la pantalla del coche.
+
+            Seguridad: el vídeo solo se muestra con el coche parado (según el GPS del móvil).
+        """.trimIndent()
+    }
+}
