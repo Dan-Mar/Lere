@@ -86,16 +86,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshPermissionButton() {
-        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-        permissionButton.text = if (granted) "✓ Permiso de ubicación concedido" else "Conceder permiso de ubicación"
+        val granted = PERMISSIONS.all {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+        }
+        permissionButton.text = if (granted) "✓ Permisos de ubicación y micrófono concedidos"
+            else "Conceder permisos (ubicación y micrófono)"
         permissionButton.isEnabled = !granted
     }
 
     private fun requestLocation() {
         ActivityCompat.requestPermissions(
             this,
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            PERMISSIONS,
             1
         )
     }
@@ -142,6 +144,12 @@ class MainActivity : AppCompatActivity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     companion object {
+        private val PERMISSIONS = arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.RECORD_AUDIO,
+        )
+
         private val SETUP_TEXT = """
             Cómo activarla en Android Auto (solo la primera vez):
 

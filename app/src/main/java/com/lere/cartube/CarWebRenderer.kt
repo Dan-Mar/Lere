@@ -32,7 +32,11 @@ import androidx.car.app.SurfaceContainer
  * una Presentation (ventana normal de Android) con el WebView. Los toques de la pantalla
  * del coche llegan por SurfaceCallback y se reenvían al WebView como MotionEvents.
  */
-class CarWebRenderer(private val carContext: CarContext) : SurfaceCallback {
+class CarWebRenderer(
+    private val carContext: CarContext,
+    /** Se llama cuando el usuario toca un campo de texto de la página. */
+    private val onTextInputRequested: (String) -> Unit,
+) : SurfaceCallback {
 
     private val handler = Handler(Looper.getMainLooper())
     private var virtualDisplay: VirtualDisplay? = null
@@ -151,6 +155,10 @@ class CarWebRenderer(private val carContext: CarContext) : SurfaceCallback {
         return false
     }
 
+    fun pause() {
+        presentation?.webView?.evaluateJavascript(WebSetup.JS_PAUSE, null)
+    }
+
     fun togglePlay() {
         presentation?.webView?.evaluateJavascript(WebSetup.JS_TOGGLE, null)
     }
@@ -210,7 +218,13 @@ class CarWebRenderer(private val carContext: CarContext) : SurfaceCallback {
             root.addView(content, match())
 
             val wv = WebView(context)
-            WebSetup.configure(wv)
+            WebSetup.configure(wv) { view -> view.evaluateJavascript(WebSetup.JS_CAPTURE_INPUTS, null) }
+            wv.addJavascriptInterface(object {
+                @android.webkit.JavascriptInterface
+                fun openKeyboard(current: String) {
+                    handler.post { onTextInputRequested(current) }
+                }
+            }, WebSetup.JS_BRIDGE)
             wv.webChromeClient = object : WebChromeClient() {
                 override fun onShowCustomView(view: View, callback: CustomViewCallback) {
                     exitFullscreen()

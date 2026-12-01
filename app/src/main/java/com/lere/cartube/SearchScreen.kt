@@ -11,10 +11,11 @@ import androidx.car.app.model.Template
 /** Buscador con el teclado de Android Auto (o dictado por voz). */
 class SearchScreen(
     carContext: CarContext,
+    initialText: String = "",
     private val onSearch: (String) -> Unit,
 ) : Screen(carContext) {
 
-    private var currentText = ""
+    private var currentText = initialText
 
     override fun onGetTemplate(): Template {
         val items = ItemList.Builder()

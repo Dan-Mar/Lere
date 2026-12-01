@@ -14,7 +14,7 @@ object WebSetup {
         "https://m.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8")
 
     @SuppressLint("SetJavaScriptEnabled")
-    fun configure(webView: WebView) {
+    fun configure(webView: WebView, onPageFinished: ((WebView) -> Unit)? = null) {
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -32,8 +32,25 @@ object WebSetup {
                 val scheme = request.url.scheme ?: return true
                 return scheme != "http" && scheme != "https"
             }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                onPageFinished?.invoke(view)
+            }
         }
     }
+
+    /** Nombre del puente JS que usa la pantalla del coche. */
+    const val JS_BRIDGE = "LereCar"
+
+    /**
+     * Cuando se toca un campo de texto en la página (p. ej. el buscador de YouTube) le quitamos
+     * el foco y avisamos a la app para abrir el teclado de Android Auto en su lugar.
+     */
+    const val JS_CAPTURE_INPUTS = "(function(){if(window.__lereInputs)return;window.__lereInputs=1;" +
+        "document.addEventListener('focusin',function(e){var t=e.target;if(!t)return;" +
+        "var tag=t.tagName,type=(t.type||'').toLowerCase();" +
+        "if((tag=='INPUT'&&['text','search','url','email',''].indexOf(type)>=0)||tag=='TEXTAREA'){" +
+        "t.blur();LereCar.openKeyboard(t.value||'');}},true);})();"
 
     const val JS_PAUSE = "document.querySelectorAll('video').forEach(function(v){v.pause();});"
     const val JS_TOGGLE = "(function(){var v=document.querySelector('video');" +

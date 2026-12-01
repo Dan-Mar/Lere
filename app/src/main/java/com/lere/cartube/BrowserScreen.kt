@@ -17,7 +17,8 @@ import androidx.lifecycle.LifecycleOwner
 /** Pantalla principal en el coche: YouTube a pantalla completa + botones. */
 class BrowserScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycleObserver {
 
-    private val renderer = CarWebRenderer(carContext)
+    private val renderer = CarWebRenderer(carContext) { current -> openSearch(current) }
+    private val voice = VoiceSearch(carContext)
     private val drivingMonitor = DrivingMonitor(carContext) { state -> renderer.setDrivingState(state) }
 
     init {
@@ -39,6 +40,7 @@ class BrowserScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
+        voice.destroy()
         drivingMonitor.stop()
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(null)
         renderer.release()
@@ -46,23 +48,41 @@ class BrowserScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
 
     override fun onGetTemplate(): Template {
         val actions = ActionStrip.Builder()
-            .addAction(action(R.drawable.ic_search) {
-                screenManager.push(SearchScreen(carContext) { query -> renderer.load(WebSetup.searchUrl(query)) })
-            })
+            .addAction(action(R.drawable.ic_search) { openSearch("") })
             .addAction(action(R.drawable.ic_back) {
                 if (!renderer.goBack()) CarToast.makeText(carContext, "No hay página anterior", CarToast.LENGTH_SHORT).show()
             })
             .addAction(action(R.drawable.ic_home) { renderer.load(WebSetup.HOME_URL) })
-            .addAction(action(R.drawable.ic_play_pause) { renderer.togglePlay() })
+            .addAction(action(R.drawable.ic_mic) { startVoice() })
             .build()
 
         // El botón PAN habilita los gestos de desplazamiento en coches con pantalla táctil
-        val mapActions = ActionStrip.Builder().addAction(Action.PAN).build()
+        val mapActions = ActionStrip.Builder()
+            .addAction(action(R.drawable.ic_play_pause) { renderer.togglePlay() })
+            .addAction(Action.PAN)
+            .build()
 
         return NavigationTemplate.Builder()
             .setActionStrip(actions)
             .setMapActionStrip(mapActions)
             .build()
+    }
+
+    private fun openSearch(current: String) {
+        if (screenManager.top !== this) return
+        screenManager.push(SearchScreen(carContext, current) { query -> renderer.load(WebSetup.searchUrl(query)) })
+    }
+
+    private fun startVoice() {
+        renderer.pause()
+        voice.listen(
+            onReady = { CarToast.makeText(carContext, "🎤 Habla ahora…", CarToast.LENGTH_LONG).show() },
+            onResult = { text ->
+                CarToast.makeText(carContext, "Buscando \"$text\"", CarToast.LENGTH_SHORT).show()
+                renderer.load(WebSetup.searchUrl(text))
+            },
+            onError = { msg -> CarToast.makeText(carContext, msg, CarToast.LENGTH_LONG).show() },
+        )
     }
 
     private fun action(icon: Int, onClick: () -> Unit): Action =
