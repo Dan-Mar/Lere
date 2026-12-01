@@ -79,8 +79,11 @@ class CarWebRenderer(
         height = container.height
         val existing = virtualDisplay
         if (existing != null) {
-            existing.surface = surface
-            existing.resize(width, height, container.dpi)
+            if (existing.surface !== surface) existing.surface = surface
+            val m = existing.display.let { android.util.DisplayMetrics().also { dm -> it.getRealMetrics(dm) } }
+            if (m.widthPixels != width || m.heightPixels != height || m.densityDpi != container.dpi) {
+                existing.resize(width, height, container.dpi)
+            }
             return
         }
         val dm = carContext.getSystemService(DisplayManager::class.java)
@@ -101,12 +104,16 @@ class CarWebRenderer(
         showPresentation(vd.display)
     }
 
-    override fun onVisibleAreaChanged(visibleArea: Rect) {
-        this.visibleArea = visibleArea
-        presentation?.applyVisibleArea(visibleArea)
-    }
+    // La "zona visible" cambia cada vez que Android Auto muestra algo pasajero (p. ej. una
+    // notificación). Recolocar la web en cada cambio hacía que el vídeo fuera a tirones, así que
+    // solo usamos la "zona estable", que no cambia con esos avisos.
+    override fun onVisibleAreaChanged(visibleArea: Rect) = Unit
 
-    override fun onStableAreaChanged(stableArea: Rect) = Unit
+    override fun onStableAreaChanged(stableArea: Rect) {
+        if (stableArea == visibleArea) return
+        this.visibleArea = Rect(stableArea)
+        presentation?.applyVisibleArea(stableArea)
+    }
 
     override fun onSurfaceDestroyed(container: SurfaceContainer) {
         release()
