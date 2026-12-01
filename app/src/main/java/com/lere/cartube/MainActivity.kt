@@ -77,6 +77,17 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        col.addView(text("Bloqueo con el coche en marcha", 18f, bold = true).apply { setPadding(0, dp(16), 0, 0) })
+        col.addView(cycleButton(Prefs.SPEED_LIMITS, { Prefs.speedLimitKmh(this) }, { Prefs.setSpeedLimitKmh(this, it) }) {
+            "Tapar a partir de: $it km/h"
+        })
+        col.addView(cycleButton(Prefs.BLOCK_DELAYS, { Prefs.blockDelaySec(this) }, { Prefs.setBlockDelaySec(this, it) }) {
+            "Tras: $it s seguidos en movimiento"
+        })
+        col.addView(cycleButton(Prefs.RESUME_DELAYS, { Prefs.resumeDelaySec(this) }, { Prefs.setResumeDelaySec(this, it) }) {
+            "Mostrar de nuevo tras: $it s parado"
+        })
+
         col.addView(button(refreshLabel()) {}.apply {
             setOnClickListener {
                 val r = Prefs.CAR_REFRESH_RATES
@@ -123,6 +134,15 @@ class MainActivity : AppCompatActivity() {
 
         return ScrollView(this).apply { addView(col) }
     }
+
+    private fun cycleButton(values: IntArray, get: () -> Int, set: (Int) -> Unit, label: (Int) -> String) =
+        button(label(get()) + "  ↻") {}.apply {
+            setOnClickListener {
+                val next = values[(values.indexOf(get()) + 1).mod(values.size)]
+                set(next)
+                text = label(next) + "  ↻"
+            }
+        }
 
     private fun refreshLabel() =
         "Frecuencia pantalla del coche: ${Prefs.carRefresh(this)} Hz (toca para cambiar; se aplica al reabrir Lere en el coche)"
@@ -235,7 +255,7 @@ class MainActivity : AppCompatActivity() {
             4. En Android Auto → Personalizar launcher, asegúrate de que "Lere" está marcada.
             5. Conecta el móvil al coche y abre Lere desde la pantalla del coche.
 
-            Seguridad: el vídeo solo se muestra con el coche parado (según el GPS del móvil).
+            Seguridad: el vídeo se tapa con el coche en marcha (según el GPS del móvil); el umbral se ajusta arriba.
         """.trimIndent()
     }
 }

@@ -23,14 +23,18 @@ class DrivingMonitor(private val context: Context, private val onChange: (State)
     private val handler = Handler(Looper.getMainLooper())
     private var state: State? = null
     private var lastMovingAt = 0L
+    private var movingSince = 0L
+
+    private fun resumeDelayMs() = Prefs.resumeDelaySec(context) * 1000L
 
     private val listener = LocationListener { loc -> onLocation(loc) }
 
     private val stopCheck = object : Runnable {
         override fun run() {
             // Si dejamos de recibir posiciones con velocidad, volvemos a "aparcado" tras un tiempo
-            if (state == State.DRIVING && System.currentTimeMillis() - lastMovingAt > PARK_DELAY_MS) {
-                update(State.PARKED)
+            if (System.currentTimeMillis() - lastMovingAt > resumeDelayMs()) {
+                movingSince = 0L
+                if (state == State.DRIVING) update(State.PARKED)
             }
             handler.postDelayed(this, 1000)
         }
@@ -75,10 +79,13 @@ class DrivingMonitor(private val context: Context, private val onChange: (State)
     private fun onLocation(loc: Location) {
         if (!loc.hasSpeed()) return
         val kmh = loc.speed * 3.6f
+        val now = System.currentTimeMillis()
         if (kmh >= Prefs.speedLimitKmh(context)) {
-            lastMovingAt = System.currentTimeMillis()
-            update(State.DRIVING)
-        } else if (System.currentTimeMillis() - lastMovingAt > PARK_DELAY_MS) {
+            if (movingSince == 0L) movingSince = now
+            lastMovingAt = now
+            if (now - movingSince >= Prefs.blockDelaySec(context) * 1000L) update(State.DRIVING)
+        } else if (now - lastMovingAt > resumeDelayMs()) {
+            movingSince = 0L
             update(State.PARKED)
         }
     }
@@ -88,9 +95,5 @@ class DrivingMonitor(private val context: Context, private val onChange: (State)
             state = newState
             onChange(newState)
         }
-    }
-
-    companion object {
-        private const val PARK_DELAY_MS = 4000L
     }
 }

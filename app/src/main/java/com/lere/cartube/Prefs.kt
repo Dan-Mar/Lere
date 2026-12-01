@@ -58,7 +58,31 @@ object Prefs {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_CAR_REFRESH, value).apply()
     }
 
+    // Valores permitidos (acotados para que el bloqueo siga siendo efectivo)
+    val SPEED_LIMITS = intArrayOf(5, 10, 15, 20)
+    val BLOCK_DELAYS = intArrayOf(0, 3, 5, 10)
+    val RESUME_DELAYS = intArrayOf(2, 4, 6)
+    private const val KEY_BLOCK_DELAY = "block_delay_s"
+    private const val KEY_RESUME_DELAY = "resume_delay_s"
+
+    private fun pick(ctx: Context, key: String, allowed: IntArray, def: Int): Int {
+        val v = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(key, def)
+        return if (v in allowed) v else def
+    }
+
+    private fun put(ctx: Context, key: String, value: Int) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(key, value).apply()
+    }
+
     /** Velocidad (km/h) a partir de la cual se considera que el coche está en marcha. */
-    fun speedLimitKmh(ctx: Context): Int =
-        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_SPEED_LIMIT, 5)
+    fun speedLimitKmh(ctx: Context): Int = pick(ctx, KEY_SPEED_LIMIT, SPEED_LIMITS, 15)
+    fun setSpeedLimitKmh(ctx: Context, v: Int) = put(ctx, KEY_SPEED_LIMIT, v)
+
+    /** Segundos seguidos en movimiento antes de tapar la pantalla. */
+    fun blockDelaySec(ctx: Context): Int = pick(ctx, KEY_BLOCK_DELAY, BLOCK_DELAYS, 5)
+    fun setBlockDelaySec(ctx: Context, v: Int) = put(ctx, KEY_BLOCK_DELAY, v)
+
+    /** Segundos parado antes de volver a mostrar el vídeo. */
+    fun resumeDelaySec(ctx: Context): Int = pick(ctx, KEY_RESUME_DELAY, RESUME_DELAYS, 2)
+    fun setResumeDelaySec(ctx: Context, v: Int) = put(ctx, KEY_RESUME_DELAY, v)
 }
