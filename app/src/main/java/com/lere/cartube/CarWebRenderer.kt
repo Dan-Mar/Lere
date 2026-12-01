@@ -213,6 +213,13 @@ class CarWebRenderer(
 
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
+            // Las ventanas tipo Presentation no siempre usan la GPU por defecto: sin esto
+            // el WebView y el vídeo se dibujan por software y van a tirones.
+            window?.setFlags(
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+            )
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             root = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
             content = FrameLayout(context)
             root.addView(content, match())
@@ -237,6 +244,8 @@ class CarWebRenderer(
                     removeCustomView()
                 }
             }
+            // Que Android no baje la prioridad del proceso que dibuja la web
+            wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
             content.addView(wv, match())
             webView = wv
             val state = savedState

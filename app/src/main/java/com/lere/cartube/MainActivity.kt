@@ -67,6 +67,8 @@ class MainActivity : AppCompatActivity() {
 
         col.addView(button("Abrir YouTube / iniciar sesión") { openWeb() })
 
+        col.addView(button("Quitar ahorro de batería (evita tirones)") { askIgnoreBattery() })
+
         col.addView(button("Reinstalar para Android Auto") { SelfInstaller.reinstall(this) })
         col.addView(text("Instalada por: " + SelfInstaller.installerName(this), 14f).apply {
             setTextColor(if (SelfInstaller.looksLikePlayStore(this@MainActivity)) Color.GREEN else Color.YELLOW)
@@ -92,6 +94,21 @@ class MainActivity : AppCompatActivity() {
         permissionButton.text = if (granted) "✓ Permisos de ubicación y micrófono concedidos"
             else "Conceder permisos (ubicación y micrófono)"
         permissionButton.isEnabled = !granted
+    }
+
+    @android.annotation.SuppressLint("BatteryLife")
+    private fun askIgnoreBattery() {
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        if (pm.isIgnoringBatteryOptimizations(packageName)) {
+            android.widget.Toast.makeText(this, "Ya está sin ahorro de batería ✓", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        startActivity(
+            android.content.Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                android.net.Uri.parse("package:$packageName")
+            )
+        )
     }
 
     private fun requestLocation() {
@@ -148,7 +165,7 @@ class MainActivity : AppCompatActivity() {
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
             Manifest.permission.RECORD_AUDIO,
-        )
+        ) + if (android.os.Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
 
         private val SETUP_TEXT = """
             Cómo activarla en Android Auto (solo la primera vez):
