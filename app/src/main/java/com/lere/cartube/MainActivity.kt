@@ -104,7 +104,11 @@ class MainActivity : AppCompatActivity() {
         return ScrollView(this).apply { addView(col) }
     }
 
-    private fun qualityLabel() = "Calidad en el coche: ${Prefs.videoQuality(this)}p (toca para cambiar)"
+    private fun qualityLabel(): String {
+        val q = Prefs.videoQuality(this)
+        val name = if (q == 0) "automática (menú de YouTube)" else "${q}p fija"
+        return "Calidad en el coche: $name (toca para cambiar)"
+    }
 
     private fun refreshPermissionButton() {
         val granted = PERMISSIONS.all {

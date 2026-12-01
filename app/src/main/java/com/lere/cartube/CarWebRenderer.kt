@@ -58,7 +58,8 @@ class CarWebRenderer(
     // YouTube a veces sube la calidad por su cuenta: la volvemos a fijar cada pocos segundos
     private val qualityLoop = object : Runnable {
         override fun run() {
-            presentation?.webView?.evaluateJavascript(WebSetup.jsSetQuality(Prefs.videoQuality(carContext)), null)
+            val q = Prefs.videoQuality(carContext)
+            if (q > 0) presentation?.webView?.evaluateJavascript(WebSetup.jsSetQuality(q), null)
             handler.postDelayed(this, 3000)
         }
     }
@@ -253,7 +254,8 @@ class CarWebRenderer(
             val wv = WebView(context)
             WebSetup.configure(wv) { view ->
                 view.evaluateJavascript(WebSetup.JS_CAPTURE_INPUTS, null)
-                view.evaluateJavascript(WebSetup.jsSetQuality(Prefs.videoQuality(context)), null)
+                val q = Prefs.videoQuality(context)
+                if (q > 0) view.evaluateJavascript(WebSetup.jsSetQuality(q), null)
             }
             wv.addJavascriptInterface(object {
                 @android.webkit.JavascriptInterface
