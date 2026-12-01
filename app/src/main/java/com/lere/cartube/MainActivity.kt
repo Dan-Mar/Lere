@@ -67,6 +67,11 @@ class MainActivity : AppCompatActivity() {
 
         col.addView(button("Abrir YouTube / iniciar sesión") { openWeb() })
 
+        col.addView(button("Reinstalar para Android Auto") { SelfInstaller.reinstall(this) })
+        col.addView(text("Instalada por: " + SelfInstaller.installerName(this), 14f).apply {
+            setTextColor(if (SelfInstaller.looksLikePlayStore(this@MainActivity)) Color.GREEN else Color.YELLOW)
+        })
+
         col.addView(Switch(this).apply {
             text = "Seguir oyendo el audio con el coche en marcha (la pantalla se tapa)"
             setTextColor(Color.WHITE)
