@@ -69,6 +69,17 @@ object WebSetup {
             "if(p.setPlaybackQuality)p.setPlaybackQuality('$name');}})();"
     }
 
+    /** Mide fps de la página (requestAnimationFrame) y estado del vídeo; devuelve un texto. */
+    const val JS_STATS = "(function(){var w=window;if(!w.__lereRaf){w.__lereRaf={n:0,fps:0,t:performance.now()};" +
+        "(function f(now){var s=w.__lereRaf;s.n++;if(now-s.t>=1000){s.fps=Math.round(s.n*1000/(now-s.t));s.n=0;s.t=now;}" +
+        "requestAnimationFrame(f);})(performance.now());}" +
+        "var r=w.__lereRaf.fps+' fps';var v=document.querySelector('video');" +
+        "if(v){r+=' · vídeo '+v.videoWidth+'x'+v.videoHeight;" +
+        "if(v.getVideoPlaybackQuality){var q=v.getVideoPlaybackQuality();" +
+        "var d=q.droppedVideoFrames-(w.__lereD||0),t=q.totalVideoFrames-(w.__lereT||0);" +
+        "w.__lereD=q.droppedVideoFrames;w.__lereT=q.totalVideoFrames;" +
+        "r+=' · '+t+' fps, '+d+' perdidos';}if(v.paused)r+=' (pausa)';}return r;})()"
+
     const val JS_PAUSE = "document.querySelectorAll('video').forEach(function(v){v.pause();});"
     const val JS_TOGGLE = "(function(){var v=document.querySelector('video');" +
         "if(v){if(v.paused){v.play();}else{v.pause();}}})();"

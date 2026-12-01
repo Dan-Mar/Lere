@@ -226,6 +226,9 @@ class CarWebRenderer(
         var webView: WebView? = null
         private lateinit var content: FrameLayout
         private lateinit var blocker: TextView
+        private var stats: TextView? = null
+        private var drawCount = 0
+        private var dpiInfo = ""
         private var customView: View? = null
         private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
@@ -286,6 +289,23 @@ class CarWebRenderer(
                 isClickable = true // absorbe los toques mientras se conduce
             }
             root.addView(blocker, match())
+
+            if (Prefs.showStats(context)) {
+                val tv = TextView(context).apply {
+                    setBackgroundColor(0xAA000000.toInt())
+                    setTextColor(Color.GREEN)
+                    textSize = 12f
+                    setPadding(12, 8, 12, 8)
+                }
+                root.addView(tv, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM or Gravity.START
+                ))
+                stats = tv
+                // Cuenta cuántas veces se redibuja realmente nuestra ventana
+                root.viewTreeObserver.addOnDrawListener { drawCount++ }
+                handler.post(statsLoop)
+            }
             setContentView(root)
         }
 
@@ -327,7 +347,26 @@ class CarWebRenderer(
             customViewCallback = null
         }
 
+        private val statsLoop = object : Runnable {
+            override fun run() {
+                val tv = stats ?: return
+                val wv = webView ?: return
+                val frames = drawCount
+                drawCount = 0
+                val gpu = if (root.isHardwareAccelerated) "sí" else "NO"
+                val disp = display
+                val refresh = disp?.refreshRate?.toInt() ?: 0
+                wv.evaluateJavascript(WebSetup.JS_STATS) { json ->
+                    tv.text = "Ventana: $frames fps · GPU: $gpu\n" +
+                        "Pantalla: ${width}x$height @${refresh}Hz\n" +
+                        "Web: " + json.trim('"').replace("\\\"", "\"")
+                }
+                handler.postDelayed(this, 1000)
+            }
+        }
+
         fun destroyWebView() {
+            handler.removeCallbacks(statsLoop)
             webView?.let {
                 content.removeView(it)
                 it.destroy()

@@ -91,6 +91,14 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(16), 0, dp(16))
         })
 
+        col.addView(Switch(this).apply {
+            text = "Mostrar diagnóstico de fluidez en el coche"
+            setTextColor(Color.WHITE)
+            isChecked = Prefs.showStats(this@MainActivity)
+            setOnCheckedChangeListener { _, checked -> Prefs.setShowStats(this@MainActivity, checked) }
+            setPadding(0, dp(8), 0, dp(16))
+        })
+
         col.addView(text(SETUP_TEXT, 15f).apply { setTextColor(Color.LTGRAY) })
 
         return ScrollView(this).apply { addView(col) }

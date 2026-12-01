@@ -27,6 +27,15 @@ object Prefs {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_QUALITY, value).apply()
     }
 
+    private const val KEY_STATS = "show_stats"
+
+    fun showStats(ctx: Context): Boolean =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_STATS, false)
+
+    fun setShowStats(ctx: Context, value: Boolean) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_STATS, value).apply()
+    }
+
     /** Velocidad (km/h) a partir de la cual se considera que el coche está en marcha. */
     fun speedLimitKmh(ctx: Context): Int =
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_SPEED_LIMIT, 5)
