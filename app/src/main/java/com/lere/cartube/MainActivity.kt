@@ -28,6 +28,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var container: FrameLayout
     private lateinit var permissionButton: Button
+    private lateinit var overlayButton: Button
     private var webView: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,6 +77,16 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        col.addView(Switch(this).apply {
+            text = "Pantalla negra en el móvil mientras se usa en el coche (evita tirones con el móvil bloqueado)"
+            setTextColor(Color.WHITE)
+            isChecked = Prefs.carMode(this@MainActivity)
+            setOnCheckedChangeListener { _, checked -> Prefs.setCarMode(this@MainActivity, checked) }
+            setPadding(0, dp(16), 0, dp(8))
+        })
+        overlayButton = button("") { askOverlay() }
+        col.addView(overlayButton)
+
         col.addView(button("Quitar ahorro de batería (evita tirones)") { askIgnoreBattery() })
 
         col.addView(button("Reinstalar para Android Auto") { SelfInstaller.reinstall(this) })
@@ -117,6 +128,19 @@ class MainActivity : AppCompatActivity() {
         permissionButton.text = if (granted) "✓ Permisos de ubicación y micrófono concedidos"
             else "Conceder permisos (ubicación y micrófono)"
         permissionButton.isEnabled = !granted
+        val overlay = CarModeActivity.canStartFromBackground(this)
+        overlayButton.text = if (overlay) "✓ Permiso \"Mostrar sobre otras apps\" concedido"
+            else "Permitir \"Mostrar sobre otras apps\" (para el modo coche)"
+        overlayButton.isEnabled = !overlay
+    }
+
+    private fun askOverlay() {
+        startActivity(
+            android.content.Intent(
+                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:$packageName")
+            )
+        )
     }
 
     @android.annotation.SuppressLint("BatteryLife")

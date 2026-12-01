@@ -27,6 +27,7 @@ class BrowserScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
 
     override fun onCreate(owner: LifecycleOwner) {
         PlaybackService.start(carContext)
+        CarModeActivity.start(carContext)
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         drivingMonitor.start()
         carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -44,6 +45,7 @@ class BrowserScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
         voice.destroy()
         drivingMonitor.stop()
         PlaybackService.stop(carContext)
+        CarModeActivity.stop()
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(null)
         renderer.release()
     }
