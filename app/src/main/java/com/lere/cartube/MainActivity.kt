@@ -77,6 +77,15 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        col.addView(button(refreshLabel()) {}.apply {
+            setOnClickListener {
+                val r = Prefs.CAR_REFRESH_RATES
+                val next = r[(r.indexOf(Prefs.carRefresh(this@MainActivity)) + 1).mod(r.size)]
+                Prefs.setCarRefresh(this@MainActivity, next)
+                text = refreshLabel()
+            }
+        })
+
         col.addView(Switch(this).apply {
             text = "Pantalla negra en el móvil mientras se usa en el coche (evita tirones con el móvil bloqueado)"
             setTextColor(Color.WHITE)
@@ -114,6 +123,9 @@ class MainActivity : AppCompatActivity() {
 
         return ScrollView(this).apply { addView(col) }
     }
+
+    private fun refreshLabel() =
+        "Frecuencia pantalla del coche: ${Prefs.carRefresh(this)} Hz (toca para cambiar; se aplica al reabrir Lere en el coche)"
 
     private fun qualityLabel(): String {
         val q = Prefs.videoQuality(this)

@@ -41,10 +41,21 @@ object Prefs {
 
     /** Pantalla negra en el móvil para mantener la fluidez en el coche. */
     fun carMode(ctx: Context): Boolean =
-        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_CAR_MODE, true)
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_CAR_MODE, false)
 
     fun setCarMode(ctx: Context, value: Boolean) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_CAR_MODE, value).apply()
+    }
+
+    private const val KEY_CAR_REFRESH = "car_refresh"
+    val CAR_REFRESH_RATES = intArrayOf(30, 60, 120)
+
+    /** Frecuencia pedida para la pantalla virtual del coche. */
+    fun carRefresh(ctx: Context): Int =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_CAR_REFRESH, 120)
+
+    fun setCarRefresh(ctx: Context, value: Int) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_CAR_REFRESH, value).apply()
     }
 
     /** Velocidad (km/h) a partir de la cual se considera que el coche está en marcha. */

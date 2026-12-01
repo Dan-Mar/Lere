@@ -87,11 +87,11 @@ class CarWebRenderer(
         val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
             DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
         val vd = if (android.os.Build.VERSION.SDK_INT >= 34) {
-            // Android Auto codifica a ~30 fps: dibujar a 60 solo provoca saltos irregulares
+            // Frecuencia de la pantalla virtual (con el móvil bloqueado Android parece guiarse por ella)
             val config = android.hardware.display.VirtualDisplayConfig.Builder("LereCarDisplay", width, height, container.dpi)
                 .setSurface(surface)
                 .setFlags(flags)
-                .setRequestedRefreshRate(30f)
+                .setRequestedRefreshRate(Prefs.carRefresh(carContext).toFloat())
                 .build()
             dm.createVirtualDisplay(config, null, null) ?: return
         } else {
