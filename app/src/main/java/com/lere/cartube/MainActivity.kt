@@ -67,6 +67,15 @@ class MainActivity : AppCompatActivity() {
 
         col.addView(button("Abrir YouTube / iniciar sesión") { openWeb() })
 
+        col.addView(button(qualityLabel()) {}.apply {
+            setOnClickListener {
+                val q = Prefs.QUALITIES
+                val next = q[(q.indexOf(Prefs.videoQuality(this@MainActivity)) + 1) % q.size]
+                Prefs.setVideoQuality(this@MainActivity, next)
+                text = qualityLabel()
+            }
+        })
+
         col.addView(button("Quitar ahorro de batería (evita tirones)") { askIgnoreBattery() })
 
         col.addView(button("Reinstalar para Android Auto") { SelfInstaller.reinstall(this) })
@@ -86,6 +95,8 @@ class MainActivity : AppCompatActivity() {
 
         return ScrollView(this).apply { addView(col) }
     }
+
+    private fun qualityLabel() = "Calidad en el coche: ${Prefs.videoQuality(this)}p (toca para cambiar)"
 
     private fun refreshPermissionButton() {
         val granted = PERMISSIONS.all {

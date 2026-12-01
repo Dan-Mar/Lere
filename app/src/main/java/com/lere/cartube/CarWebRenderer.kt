@@ -55,6 +55,14 @@ class CarWebRenderer(
     private var dragY = 0f
     private val endDrag = Runnable { finishDrag() }
 
+    // YouTube a veces sube la calidad por su cuenta: la volvemos a fijar cada pocos segundos
+    private val qualityLoop = object : Runnable {
+        override fun run() {
+            presentation?.webView?.evaluateJavascript(WebSetup.jsSetQuality(Prefs.videoQuality(carContext)), null)
+            handler.postDelayed(this, 3000)
+        }
+    }
+
     private val pauseLoop = object : Runnable {
         override fun run() {
             if (drivingState != DrivingMonitor.State.PARKED && !Prefs.audioWhileDriving(carContext)) {
@@ -75,11 +83,19 @@ class CarWebRenderer(
             return
         }
         val dm = carContext.getSystemService(DisplayManager::class.java)
-        val vd = dm.createVirtualDisplay(
-            "LereCarDisplay", width, height, container.dpi, surface,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
-        )
+        val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
+        val vd = if (android.os.Build.VERSION.SDK_INT >= 34) {
+            // Android Auto codifica a ~30 fps: dibujar a 60 solo provoca saltos irregulares
+            val config = android.hardware.display.VirtualDisplayConfig.Builder("LereCarDisplay", width, height, container.dpi)
+                .setSurface(surface)
+                .setFlags(flags)
+                .setRequestedRefreshRate(30f)
+                .build()
+            dm.createVirtualDisplay(config, null, null) ?: return
+        } else {
+            dm.createVirtualDisplay("LereCarDisplay", width, height, container.dpi, surface, flags)
+        }
         virtualDisplay = vd
         showPresentation(vd.display)
     }
@@ -199,6 +215,8 @@ class CarWebRenderer(
         visibleArea?.let { p.applyVisibleArea(it) }
         p.updateBlocker(drivingState)
         if (drivingState != DrivingMonitor.State.PARKED) handler.post(pauseLoop)
+        handler.removeCallbacks(qualityLoop)
+        handler.post(qualityLoop)
     }
 
     private inner class CarPresentation(context: Context, display: Display) :
@@ -225,7 +243,10 @@ class CarWebRenderer(
             root.addView(content, match())
 
             val wv = WebView(context)
-            WebSetup.configure(wv) { view -> view.evaluateJavascript(WebSetup.JS_CAPTURE_INPUTS, null) }
+            WebSetup.configure(wv) { view ->
+                view.evaluateJavascript(WebSetup.JS_CAPTURE_INPUTS, null)
+                view.evaluateJavascript(WebSetup.jsSetQuality(Prefs.videoQuality(context)), null)
+            }
             wv.addJavascriptInterface(object {
                 @android.webkit.JavascriptInterface
                 fun openKeyboard(current: String) {

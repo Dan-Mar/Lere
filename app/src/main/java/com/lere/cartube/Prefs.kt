@@ -16,6 +16,17 @@ object Prefs {
             .putBoolean(KEY_AUDIO_WHILE_DRIVING, value).apply()
     }
 
+    private const val KEY_QUALITY = "video_quality"
+    val QUALITIES = intArrayOf(240, 360, 480, 720, 1080)
+
+    /** Calidad del vídeo en el coche (altura en píxeles). */
+    fun videoQuality(ctx: Context): Int =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_QUALITY, 480)
+
+    fun setVideoQuality(ctx: Context, value: Int) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_QUALITY, value).apply()
+    }
+
     /** Velocidad (km/h) a partir de la cual se considera que el coche está en marcha. */
     fun speedLimitKmh(ctx: Context): Int =
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_SPEED_LIMIT, 5)

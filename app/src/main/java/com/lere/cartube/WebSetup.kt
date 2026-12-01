@@ -52,6 +52,23 @@ object WebSetup {
         "if((tag=='INPUT'&&['text','search','url','email',''].indexOf(type)>=0)||tag=='TEXTAREA'){" +
         "t.blur();LereCar.openKeyboard(t.value||'');}},true);})();"
 
+    /**
+     * Fija la calidad del vídeo: la guarda como preferencia de YouTube (localStorage) y,
+     * si hay un reproductor cargado, se la aplica directamente.
+     */
+    fun jsSetQuality(height: Int): String {
+        val name = when (height) {
+            144 -> "tiny"; 240 -> "small"; 360 -> "medium"; 480 -> "large"; 720 -> "hd720"; else -> "hd1080"
+        }
+        return "(function(){try{var n=Date.now();localStorage.setItem('yt-player-quality'," +
+            "JSON.stringify({data:JSON.stringify({quality:$height,previousQuality:$height})," +
+            "expiration:n+31536000000,creation:n}));}catch(e){}" +
+            "var p=document.getElementById('movie_player');" +
+            "if(p&&p.getPlaybackQuality&&p.getPlaybackQuality()!='$name'){" +
+            "if(p.setPlaybackQualityRange)p.setPlaybackQualityRange('$name','$name');" +
+            "if(p.setPlaybackQuality)p.setPlaybackQuality('$name');}})();"
+    }
+
     const val JS_PAUSE = "document.querySelectorAll('video').forEach(function(v){v.pause();});"
     const val JS_TOGGLE = "(function(){var v=document.querySelector('video');" +
         "if(v){if(v.paused){v.play();}else{v.pause();}}})();"
