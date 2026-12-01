@@ -61,6 +61,7 @@ class BrowserScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
         // El botón PAN habilita los gestos de desplazamiento en coches con pantalla táctil
         val mapActions = ActionStrip.Builder()
             .addAction(action(R.drawable.ic_play_pause) { renderer.togglePlay() })
+            .addAction(action(R.drawable.ic_stats) { renderer.toggleStats() })
             .addAction(Action.PAN)
             .build()
 

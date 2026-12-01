@@ -171,6 +171,11 @@ class CarWebRenderer(
         return false
     }
 
+    fun toggleStats() {
+        Prefs.setShowStats(carContext, !Prefs.showStats(carContext))
+        presentation?.refreshStats()
+    }
+
     fun pause() {
         presentation?.webView?.evaluateJavascript(WebSetup.JS_PAUSE, null)
     }
@@ -290,22 +295,23 @@ class CarWebRenderer(
             }
             root.addView(blocker, match())
 
-            if (Prefs.showStats(context)) {
-                val tv = TextView(context).apply {
-                    setBackgroundColor(0xAA000000.toInt())
-                    setTextColor(Color.GREEN)
-                    textSize = 12f
-                    setPadding(12, 8, 12, 8)
-                }
-                root.addView(tv, FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM or Gravity.START
-                ))
-                stats = tv
-                // Cuenta cuántas veces se redibuja realmente nuestra ventana
-                root.viewTreeObserver.addOnDrawListener { drawCount++ }
-                handler.post(statsLoop)
+            // Panel de diagnóstico (se enciende/apaga con el botón del coche o desde el móvil)
+            val tv = TextView(context).apply {
+                setBackgroundColor(0xCC000000.toInt())
+                setTextColor(Color.GREEN)
+                textSize = 16f
+                setPadding(16, 10, 16, 10)
+                text = "Diagnóstico: midiendo…"
+                visibility = if (Prefs.showStats(context)) View.VISIBLE else View.GONE
             }
+            root.addView(tv, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.START
+            ))
+            stats = tv
+            // Cuenta cuántas veces se redibuja realmente nuestra ventana
+            root.viewTreeObserver.addOnDrawListener { drawCount++ }
+            handler.post(statsLoop)
             setContentView(root)
         }
 
@@ -313,6 +319,11 @@ class CarWebRenderer(
             if (!::content.isInitialized) return
             // Dejamos el contenido dentro de la zona no tapada por los botones de Android Auto
             content.setPadding(area.left, area.top, (width - area.right).coerceAtLeast(0), (height - area.bottom).coerceAtLeast(0))
+            (stats?.layoutParams as? FrameLayout.LayoutParams)?.let {
+                it.leftMargin = area.left + 8
+                it.topMargin = area.top + 8
+                stats?.layoutParams = it
+            }
         }
 
         fun updateBlocker(state: DrivingMonitor.State) {
@@ -351,6 +362,9 @@ class CarWebRenderer(
             override fun run() {
                 val tv = stats ?: return
                 val wv = webView ?: return
+                handler.postDelayed(this, 1000)
+                tv.visibility = if (Prefs.showStats(context)) View.VISIBLE else View.GONE
+                if (tv.visibility != View.VISIBLE) { drawCount = 0; return }
                 val frames = drawCount
                 drawCount = 0
                 val gpu = if (root.isHardwareAccelerated) "sí" else "NO"
@@ -361,8 +375,12 @@ class CarWebRenderer(
                         "Pantalla: ${width}x$height @${refresh}Hz\n" +
                         "Web: " + json.trim('"').replace("\\\"", "\"")
                 }
-                handler.postDelayed(this, 1000)
             }
+        }
+
+        fun refreshStats() {
+            handler.removeCallbacks(statsLoop)
+            handler.post(statsLoop)
         }
 
         fun destroyWebView() {
