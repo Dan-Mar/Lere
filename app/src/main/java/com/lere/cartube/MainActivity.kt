@@ -63,7 +63,7 @@ class MainActivity : AppCompatActivity() {
         col.addView(text("Lere", 32f, bold = true))
         col.addView(text("YouTube en Android Auto", 18f).apply { setTextColor(Color.LTGRAY) })
 
-        permissionButton = button("") { requestLocation() }
+        permissionButton = button("") { requestPermissions() }
         col.addView(permissionButton)
 
         col.addView(button("Abrir YouTube / iniciar sesión") { openWeb() })
@@ -75,17 +75,6 @@ class MainActivity : AppCompatActivity() {
                 Prefs.setVideoQuality(this@MainActivity, next)
                 text = qualityLabel()
             }
-        })
-
-        col.addView(text("Bloqueo con el coche en marcha", 18f, bold = true).apply { setPadding(0, dp(16), 0, 0) })
-        col.addView(cycleButton(Prefs.SPEED_LIMITS, { Prefs.speedLimitKmh(this) }, { Prefs.setSpeedLimitKmh(this, it) }) {
-            "Tapar a partir de: $it km/h"
-        })
-        col.addView(cycleButton(Prefs.BLOCK_DELAYS, { Prefs.blockDelaySec(this) }, { Prefs.setBlockDelaySec(this, it) }) {
-            "Tras: $it s seguidos en movimiento"
-        })
-        col.addView(cycleButton(Prefs.RESUME_DELAYS, { Prefs.resumeDelaySec(this) }, { Prefs.setResumeDelaySec(this, it) }) {
-            "Mostrar de nuevo tras: $it s parado"
         })
 
         col.addView(button(refreshLabel()) {}.apply {
@@ -115,14 +104,6 @@ class MainActivity : AppCompatActivity() {
         })
 
         col.addView(Switch(this).apply {
-            text = "Seguir oyendo el audio con el coche en marcha (la pantalla se tapa)"
-            setTextColor(Color.WHITE)
-            isChecked = Prefs.audioWhileDriving(this@MainActivity)
-            setOnCheckedChangeListener { _, checked -> Prefs.setAudioWhileDriving(this@MainActivity, checked) }
-            setPadding(0, dp(16), 0, dp(16))
-        })
-
-        col.addView(Switch(this).apply {
             text = "Mostrar diagnóstico de fluidez en el coche"
             setTextColor(Color.WHITE)
             isChecked = Prefs.showStats(this@MainActivity)
@@ -134,15 +115,6 @@ class MainActivity : AppCompatActivity() {
 
         return ScrollView(this).apply { addView(col) }
     }
-
-    private fun cycleButton(values: IntArray, get: () -> Int, set: (Int) -> Unit, label: (Int) -> String) =
-        button(label(get()) + "  ↻") {}.apply {
-            setOnClickListener {
-                val next = values[(values.indexOf(get()) + 1).mod(values.size)]
-                set(next)
-                text = label(next) + "  ↻"
-            }
-        }
 
     private fun refreshLabel() =
         "Frecuencia pantalla del coche: ${Prefs.carRefresh(this)} Hz (toca para cambiar; se aplica al reabrir Lere en el coche)"
@@ -157,8 +129,8 @@ class MainActivity : AppCompatActivity() {
         val granted = PERMISSIONS.all {
             ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
-        permissionButton.text = if (granted) "✓ Permisos de ubicación y micrófono concedidos"
-            else "Conceder permisos (ubicación y micrófono)"
+        permissionButton.text = if (granted) "✓ Permisos de micrófono y notificaciones concedidos"
+            else "Conceder permisos (micrófono y notificaciones)"
         permissionButton.isEnabled = !granted
         val overlay = CarModeActivity.canStartFromBackground(this)
         overlayButton.text = if (overlay) "✓ Permiso \"Mostrar sobre otras apps\" concedido"
@@ -190,7 +162,7 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun requestLocation() {
+    private fun requestPermissions() {
         ActivityCompat.requestPermissions(
             this,
             PERMISSIONS,
@@ -241,8 +213,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private val PERMISSIONS = arrayOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
             Manifest.permission.RECORD_AUDIO,
         ) + if (android.os.Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
 
@@ -254,8 +224,6 @@ class MainActivity : AppCompatActivity() {
             3. Menú ⋮ (arriba a la derecha) → Ajustes para desarrolladores → activa "Fuentes desconocidas".
             4. En Android Auto → Personalizar launcher, asegúrate de que "Lere" está marcada.
             5. Conecta el móvil al coche y abre Lere desde la pantalla del coche.
-
-            Seguridad: el vídeo se tapa con el coche en marcha (según el GPS del móvil); el umbral se ajusta arriba.
         """.trimIndent()
     }
 }
