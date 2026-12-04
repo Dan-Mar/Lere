@@ -19,7 +19,6 @@ class BrowserScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
 
     private val renderer = CarWebRenderer(carContext) { current -> openSearch(current) }
     private val voice = VoiceSearch(carContext)
-    private val drivingMonitor = DrivingMonitor(carContext) { state -> renderer.setDrivingState(state) }
 
     init {
         lifecycle.addObserver(this)
@@ -29,7 +28,6 @@ class BrowserScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
         PlaybackService.start(carContext)
         CarModeActivity.start(carContext)
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
-        drivingMonitor.start()
         carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (!renderer.goBack()) carContext.finishCarApp()
@@ -37,13 +35,8 @@ class BrowserScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
         })
     }
 
-    override fun onResume(owner: LifecycleOwner) {
-        drivingMonitor.retryIfNeeded()
-    }
-
     override fun onDestroy(owner: LifecycleOwner) {
         voice.destroy()
-        drivingMonitor.stop()
         PlaybackService.stop(carContext)
         CarModeActivity.stop()
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(null)

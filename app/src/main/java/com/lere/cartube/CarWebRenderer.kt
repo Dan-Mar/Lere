@@ -47,7 +47,6 @@ class CarWebRenderer(
 
     private var pendingUrl: String = WebSetup.HOME_URL
     private var savedState: Bundle? = null
-    private var drivingState = DrivingMonitor.State.PARKED
 
     // Arrastre sintético para convertir los "scroll" del coche en gestos táctiles
     private var dragDownTime = 0L
@@ -61,15 +60,6 @@ class CarWebRenderer(
             val q = Prefs.videoQuality(carContext)
             if (q > 0) presentation?.webView?.evaluateJavascript(WebSetup.jsSetQuality(q), null)
             handler.postDelayed(this, 3000)
-        }
-    }
-
-    private val pauseLoop = object : Runnable {
-        override fun run() {
-            if (drivingState != DrivingMonitor.State.PARKED && !Prefs.audioWhileDriving(carContext)) {
-                presentation?.webView?.evaluateJavascript(WebSetup.JS_PAUSE, null)
-                handler.postDelayed(this, 1500)
-            }
         }
     }
 
@@ -192,13 +182,6 @@ class CarWebRenderer(
         presentation?.webView?.evaluateJavascript(WebSetup.JS_TOGGLE, null)
     }
 
-    fun setDrivingState(state: DrivingMonitor.State) {
-        drivingState = state
-        presentation?.updateBlocker(state)
-        handler.removeCallbacks(pauseLoop)
-        if (state != DrivingMonitor.State.PARKED) handler.post(pauseLoop)
-    }
-
     fun release() {
         handler.removeCallbacksAndMessages(null)
         dragDownTime = 0L
@@ -226,8 +209,6 @@ class CarWebRenderer(
             return
         }
         visibleArea?.let { p.applyVisibleArea(it) }
-        p.updateBlocker(drivingState)
-        if (drivingState != DrivingMonitor.State.PARKED) handler.post(pauseLoop)
         handler.removeCallbacks(qualityLoop)
         handler.post(qualityLoop)
     }
@@ -238,7 +219,6 @@ class CarWebRenderer(
         lateinit var root: FrameLayout
         var webView: WebView? = null
         private lateinit var content: FrameLayout
-        private lateinit var blocker: TextView
         private var stats: TextView? = null
         private var drawCount = 0
         private var dpiInfo = ""
@@ -293,17 +273,6 @@ class CarWebRenderer(
                 wv.loadUrl(pendingUrl)
             }
 
-            blocker = TextView(context).apply {
-                setBackgroundColor(Color.BLACK)
-                setTextColor(Color.WHITE)
-                textSize = 26f
-                gravity = Gravity.CENTER
-                setPadding(64, 64, 64, 64)
-                visibility = View.GONE
-                isClickable = true // absorbe los toques mientras se conduce
-            }
-            root.addView(blocker, match())
-
             // Panel de diagnóstico (se enciende/apaga con el botón del coche o desde el móvil)
             val tv = TextView(context).apply {
                 setBackgroundColor(0xCC000000.toInt())
@@ -332,25 +301,6 @@ class CarWebRenderer(
                 it.leftMargin = area.left + 8
                 it.topMargin = area.top + 8
                 stats?.layoutParams = it
-            }
-        }
-
-        fun updateBlocker(state: DrivingMonitor.State) {
-            if (!::blocker.isInitialized) return
-            when (state) {
-                DrivingMonitor.State.PARKED -> blocker.visibility = View.GONE
-                DrivingMonitor.State.DRIVING -> {
-                    blocker.text = if (Prefs.audioWhileDriving(context))
-                        "🚗  Vehículo en marcha\n\nEl vídeo se oculta mientras conduces.\nEl audio sigue sonando."
-                    else
-                        "🚗  Vehículo en marcha\n\nEl vídeo está en pausa mientras conduces."
-                    blocker.visibility = View.VISIBLE
-                }
-                DrivingMonitor.State.NO_PERMISSION -> {
-                    blocker.text = "📍  Falta el permiso de ubicación\n\nAbre Lere en el móvil y concede el permiso " +
-                        "para que la app sepa cuándo estás aparcado."
-                    blocker.visibility = View.VISIBLE
-                }
             }
         }
 
