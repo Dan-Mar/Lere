@@ -22,7 +22,7 @@ class SearchScreen(
         if (currentText.isNotBlank()) {
             items.addItem(
                 Row.Builder()
-                    .setTitle("Buscar \"$currentText\" en YouTube")
+                    .setTitle("Buscar \"$currentText\"")
                     .setOnClickListener { submit(currentText) }
                     .build()
             )
@@ -38,7 +38,7 @@ class SearchScreen(
             }
         })
             .setHeaderAction(Action.BACK)
-            .setSearchHint("Buscar en YouTube")
+            .setSearchHint("Buscar vídeos")
             .setInitialSearchText(currentText)
             .setShowKeyboardByDefault(true)
             .setItemList(items.build())

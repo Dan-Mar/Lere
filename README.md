@@ -1,6 +1,6 @@
-# Lere — YouTube en Android Auto
+# Lere — vídeo en Android Auto
 
-App Android que muestra YouTube en la pantalla del coche a través de Android Auto
+App Android que muestra vídeo web en la pantalla del coche a través de Android Auto
 (probada para Galaxy Z Fold y cualquier móvil con Android 10+).
 
 ## Cómo funciona

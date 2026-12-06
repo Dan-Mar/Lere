@@ -61,12 +61,12 @@ class MainActivity : AppCompatActivity() {
             setPadding(pad, pad * 2, pad, pad)
         }
         col.addView(text("Lere", 32f, bold = true))
-        col.addView(text("YouTube en Android Auto", 18f).apply { setTextColor(Color.LTGRAY) })
+        col.addView(text("Vídeo en la pantalla del coche", 18f).apply { setTextColor(Color.LTGRAY) })
 
         permissionButton = button("") { requestPermissions() }
         col.addView(permissionButton)
 
-        col.addView(button("Abrir YouTube / iniciar sesión") { openWeb() })
+        col.addView(button("Abrir la web / iniciar sesión") { openWeb() })
 
         col.addView(button(qualityLabel()) {}.apply {
             setOnClickListener {
@@ -121,7 +121,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun qualityLabel(): String {
         val q = Prefs.videoQuality(this)
-        val name = if (q == 0) "automática (menú de YouTube)" else "${q}p fija"
+        val name = if (q == 0) "automática (la elige la web)" else "${q}p fija"
         return "Calidad en el coche: $name (toca para cambiar)"
     }
 

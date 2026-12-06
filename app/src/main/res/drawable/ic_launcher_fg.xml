@@ -1,7 +1,25 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FF0033"
-        android:pathData="M30,38 Q30,32 36,32 L72,32 Q78,32 78,38 L78,70 Q78,76 72,76 L36,76 Q30,76 30,70 Z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M47,43 L65,54 L47,65 Z" />
+    <!-- Ruedas -->
+    <path android:fillColor="#2A9D8F"
+        android:pathData="M31,70 L41,70 L41,77 Q41,79 39,79 L33,79 Q31,79 31,77 Z" />
+    <path android:fillColor="#2A9D8F"
+        android:pathData="M67,70 L77,70 L77,77 Q77,79 75,79 L69,79 Q67,79 67,77 Z" />
+    <!-- Cabina y carrocería -->
+    <path android:fillColor="#4FE3C9"
+        android:pathData="M40,32 Q41,30 43.5,30 L64.5,30 Q67,30 68,32 L75,52 L33,52 Z" />
+    <path android:fillColor="#4FE3C9"
+        android:pathData="M28,54 Q28,50 32,50 L76,50 Q80,50 80,54 L80,68 Q80,72 76,72 L32,72 Q28,72 28,68 Z" />
+    <!-- Parabrisas con el play -->
+    <path android:fillColor="#10262B"
+        android:pathData="M43.5,34 L64.5,34 L69.5,48.5 L38.5,48.5 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M50,36.5 L50,46.5 L58.5,41.5 Z" />
+    <!-- Faros y rejilla -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M31.5,60 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M69.5,60 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0 Z" />
+    <path android:fillColor="#10262B"
+        android:pathData="M45,58 L63,58 Q65,58 65,60 L65,62 Q65,64 63,64 L45,64 Q43,64 43,62 L43,60 Q43,58 45,58 Z" />
 </vector>
