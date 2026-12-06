@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.lere.cartube"
+    namespace = "com.lere.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.lere.cartube"
+        applicationId = "com.lere.app"
         minSdk = 29
         targetSdk = 35
         versionCode = 12

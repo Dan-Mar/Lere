@@ -1,4 +1,4 @@
-package com.lere.cartube
+package com.lere.app
 
 import androidx.car.app.CarContext
 import androidx.car.app.Screen

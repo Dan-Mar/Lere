@@ -23,13 +23,14 @@ echo Si en el movil aparece "Permitir depuracion USB?", pulsa Permitir.
 echo.
 echo Desinstalando la version anterior...
 %ADB% uninstall com.lere.cartube
+%ADB% uninstall com.lere.app
 
 echo.
 echo Instalando Lere como si viniera de Play Store...
 %ADB% install -i com.android.vending app-debug.apk || (echo ERROR al instalar & pause & exit /b 1)
 
 echo.
-%ADB% shell dumpsys package com.lere.cartube | findstr installerPackageName
+%ADB% shell dumpsys package com.lere.app | findstr installerPackageName
 
 echo.
 echo Reiniciando Android Auto...

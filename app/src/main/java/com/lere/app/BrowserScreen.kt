@@ -1,4 +1,4 @@
-package com.lere.cartube
+package com.lere.app
 
 import androidx.activity.OnBackPressedCallback
 import androidx.car.app.AppManager
